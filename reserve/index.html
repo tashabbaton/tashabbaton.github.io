@@ -191,7 +191,7 @@ fieldset{border:0;padding:0;margin:22px 0 0}legend{font-weight:800;margin-bottom
         <p id="paymsg"></p>
         <p class="err" id="err2" hidden>Please fill in your name, mobile phone and a valid email.</p>
         <div class="nav2"><button type="button" class="btn g" data-go="2">Back</button><button type="submit" class="btn p" id="pay">Pay &amp; reserve</button></div>
-        <p class="fine">Prototype: no card is charged and no email is sent.</p>
+        <p class="fine">Test mode: reservations are saved and emails are sent, but no real card is charged.</p>
       </div>
     </form>
 
@@ -431,7 +431,7 @@ const ART=[['rivie','Rivie Schwebel'],['abie','Abie Rotenberg'],['eli','Eli Schw
 const GAL=[['atrium','The atrium'],['lobby','Lobby'],['lounge','Lounge'],['banquet','Ballroom'],['garden','Atrium garden'],['pool','Indoor pool'],['sauna','Sauna','50% 60%'],['gym','Fitness center'],['mikvah','Mikvah','50% 75%'],['cafe','Café']];
 
 /* Booking script address. Empty = demo: nothing is charged, saved or emailed. */
-const API='';
+const API='https://script.google.com/macros/s/AKfycbx4ooDYYpX12OaLXfj2kQO-PtasD5aH14W2LBiMoUB9u2ntpZn_6cmB0JI9ktLXBdzs6Q/exec';
 const QS=new URLSearchParams(location.search);
 const api=(action,data)=>fetch(API,{method:'POST',body:JSON.stringify({action,...data})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Something went wrong. Please try again.');return j});
 const isPaid=()=>st.paid!=null?st.paid:((st.f||{}).method||'card')=='card';
