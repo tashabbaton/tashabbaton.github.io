@@ -396,7 +396,7 @@ fieldset{border:0;padding:0;margin:22px 0 0}legend{font-weight:800;margin-bottom
     
     <details><summary>Can I book more than one room?</summary><p>Yes. Use “Add another room” in your reservation, and tick “Rooms near each other” on the next step so we can place your family together.</p></details>
     <details><summary>Can I come for only part of the Shabbaton?</summary><p>No. Rooms are booked for the full Shabbaton only: check in Thursday, January 14 and check out Monday, January 18. Exact times come with your confirmation.</p></details>
-    <details><summary>How do I pay?</summary><p>By credit card, check or DAF. A credit card payment reserves your room right away. With a check, we email you an invoice and hold your room for 7 days. It is confirmed once your check is received. With DAF, we email you an invoice and hold your room for 3 days. Once you initiate the DAF transfer, email <a href="mailto:accounting@TorahAnytime.com">accounting@TorahAnytime.com</a> and we’ll confirm your reservation.</p></details>
+    <details><summary>How do I pay?</summary><p>By credit card, check or DAF. A credit card payment reserves your room right away. With a check, we email you an invoice and hold your room for 7 days. It is confirmed once your check is received. With DAF, we email you an invoice and hold your room for 3 days. Once you initiate the DAF transfer, reply to our email and tell us which DAF you used, and we’ll confirm your reservation.</p></details>
     
     <details><summary>I’d rather book with a person.</summary><p>Call, text or WhatsApp the Shabbaton line at 718-581-8607 and we’ll take care of everything.</p></details>
   </div>
@@ -495,7 +495,7 @@ function payUI(){
   const t=fmt(total()),m=method(),b=$('#pay'),mb=$('#mnext');
   $('#paymsg').innerHTML=m=='card'?`Paying in full reserves your room right away. Your card is charged <b>${t}</b> and your receipt goes to the email above.`
     :m=='check'?`We’ll email you an invoice for <b>${t}</b> with where to send your check, and hold your room for ${HOLD.check} days, until ${holdBy('check')}. Your room is confirmed once your payment is received.<span class="ein">TorahAnytime EIN#: 26-1888879</span>`
-    :`We’ll email you an invoice for <b>${t}</b> with the details and hold your room for ${HOLD.daf} days, until ${holdBy('daf')}. Once you initiate the DAF transfer, email ${ACC} and we’ll confirm your reservation.<span class="ein">TorahAnytime EIN#: 26-1888879</span>`;
+    :`We’ll email you an invoice for <b>${t}</b> with the details and hold your room for ${HOLD.daf} days, until ${holdBy('daf')}. Once you initiate the DAF transfer, reply to the email we send you and tell us which DAF you used. We’ll confirm your reservation.<span class="ein">TorahAnytime EIN#: 26-1888879</span>`;
   if(b.disabled)return;
   b.textContent=m=='card'?`Pay ${t} & reserve`:m=='check'?'Reserve & pay by check':'Reserve & pay by DAF';
   if(st.s==3)mb.textContent=m=='card'?`Pay ${t}`:'Reserve';
@@ -519,7 +519,7 @@ function done(){
 <p class="okp"><button type="button" class="btn p" id="paynow">Pay ${amt} now</button></p><p class="err" id="payerr" hidden></p>`
   :`<div class="okh"><div class="ck wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><h3>Almost there, ${first}.</h3><p class="rn">Reservation <b>${st.no}</b> · awaiting your ${PM[m][0]}</p></div></div>
 <p class="okp">We’re holding ${n>1?pl(n,'room'):'your room'} for ${pl(guests(),'guest')} at The Armon Hotel, Thursday, January 14 through Monday, January 18, 2027.</p>
-<p class="okp">${m=='check'?`Your room is held for ${HOLD.check} days, until <b>${holdBy('check')}</b>. Your reservation is final once we receive your check for <b>${amt}</b>.`:`Your room is held for ${HOLD.daf} days, until <b>${holdBy('daf')}</b>. Once you initiate your DAF transfer for <b>${amt}</b>, email ${ACC} and we’ll confirm your reservation.`}</p>
+<p class="okp">${m=='check'?`Your room is held for ${HOLD.check} days, until <b>${holdBy('check')}</b>. Your reservation is final once we receive your check for <b>${amt}</b>.`:`Your room is held for ${HOLD.daf} days, until <b>${holdBy('daf')}</b>. Once you initiate your DAF transfer for <b>${amt}</b>, reply to the email we just sent you and tell us which DAF you used. That’s all we need, and we’ll confirm your reservation.`}</p>
 <p class="okp">We emailed an invoice to <b>${esc(f.email)}</b> showing your balance${m=='check'?' and where to send your check':''}. When your payment arrives, we’ll email your paid-in-full invoice.</p>`;
   $('#s4').innerHTML=`${head}
 <form id="af" novalidate>
