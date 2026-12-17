@@ -190,7 +190,7 @@ fieldset{border:0;padding:0;margin:22px 0 0}legend{font-weight:800;margin-bottom
         </fieldset>
         <p id="paymsg"></p>
         <p class="err" id="err2" hidden>Please fill in your name, mobile phone and a valid email.</p>
-        <div id="cardbox" hidden><div class="cardhd"><h4>Pay by card</h4><button type="button" class="lnk" id="cardback">Change details</button></div><div id="cardmount"></div></div>
+        <div id="cardbox" hidden><div class="cardhd"><h4>Pay by card</h4><button type="button" class="lnk" id="cardback">Change details</button></div><p class="secure"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>Your payment is secured by Stripe.</p><div id="cardmount"></div></div>
         <div class="nav2"><button type="button" class="btn g" data-go="2">Back</button><button type="submit" class="btn p" id="pay">Pay &amp; reserve</button></div>
         <p class="fine">Test mode: reservations are saved and emails are sent, but no real card is charged.</p>
       </div>
@@ -204,7 +204,7 @@ fieldset{border:0;padding:0;margin:22px 0 0}legend{font-weight:800;margin-bottom
 .pay{margin-top:18px;border:1.5px solid var(--line);border-radius:18px;padding:20px;background:var(--card)}
 .pt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.pt b{font-size:18px}.pt span{color:var(--sub);font-size:14px}
 .pay p{margin:0 0 14px}
-#s2.paying .pmf,#s2.paying #paymsg,#s2.paying .nav2,#s2.paying .fine{display:none}#cardbox{margin-top:4px}.cardhd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.cardhd h4{margin:0;font-size:18px}#cardmount{border-radius:14px;overflow:hidden;background:#fff;min-height:120px}
+#s2.paying .pmf,#s2.paying #paymsg,#s2.paying .nav2,#s2.paying .fine{display:none}#cardbox{margin-top:4px}.cardhd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.cardhd h4{margin:0;font-size:18px}.secure{display:flex;align-items:center;gap:7px;margin:0 0 12px;font-size:14px;font-weight:700;color:var(--sub)}.secure svg{flex:none}#cardmount{border-radius:14px;overflow:hidden;background:#fff;min-height:120px}
 .pmf{margin:0 0 14px}.pmf legend{font-size:18px;margin-bottom:12px}
 .pm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .stage .pm label{position:relative;display:block;padding:12px 14px 12px 42px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;font-weight:400;background:var(--card)}
