@@ -434,6 +434,21 @@ const GAL=[['atrium','The atrium'],['lobby','Lobby'],['lounge','Lounge'],['banqu
 const API='https://script.google.com/macros/s/AKfycbx4ooDYYpX12OaLXfj2kQO-PtasD5aH14W2LBiMoUB9u2ntpZn_6cmB0JI9ktLXBdzs6Q/exec';
 const QS=new URLSearchParams(location.search);
 const api=(action,data)=>fetch(API,{method:'POST',body:JSON.stringify({action,...data})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Something went wrong. Please try again.');return j});
+/* Guest form answers so far: kept so the form reopens where the guest left off */
+const draftOf=af=>{const d={k:{},v:{},c:{}};
+  af.querySelectorAll('[data-k]').forEach(i=>{if(i.value)d.k[i.dataset.k]=i.value});
+  af.querySelectorAll('input[type=radio]:checked').forEach(i=>{d.v[i.name]=i.value});
+  af.querySelectorAll('input[type=checkbox]:checked').forEach(i=>{(d.c[i.name]=d.c[i.name]||[]).push(i.value||'on')});
+  af.querySelectorAll('textarea[name],input[name]:not([type=radio]):not([type=checkbox])').forEach(i=>{if(i.value)d.v[i.name]=i.value});
+  return d};
+const applyDraft=d=>{const af=$('#af');if(!af||!d)return;
+  for(const [k,v] of Object.entries(d.k||{})){const i=af.querySelector(`[data-k="${CSS.escape(k)}"]`);if(i){i.value=v;st.names[k]=v}}
+  for(const [n,v] of Object.entries(d.v||{}))af.querySelectorAll(`[name="${CSS.escape(n)}"]`).forEach(i=>{if(i.type=='radio')i.checked=i.value==v;else if(i.type!='checkbox')i.value=v});
+  for(const [n,vs] of Object.entries(d.c||{}))af.querySelectorAll(`[name="${CSS.escape(n)}"]`).forEach(i=>{if(i.type=='checkbox')i.checked=vs.includes(i.value||'on')});
+  const al=af.querySelector('[name=allergy]:checked');if(al)$('#alg').hidden=al.value=='No'};
+let draftT=0;
+const keepDraft=now=>{const af=$('#af');if(!af)return;st.draft=draftOf(af);if(!API||!st.no)return;clearTimeout(draftT);
+  const send=()=>api('draft',{no:st.no,key:st.key,draft:st.draft}).catch(()=>{});now?send():draftT=setTimeout(send,4000)};
 const isPaid=()=>st.paid!=null?st.paid:((st.f||{}).method||'card')=='card';
 const blank=()=>({r:null,ad:2,ch:0,cot:0});
 const st={items:[blank()],a:0,s:1,ix:{},names:{},f:{}};
@@ -545,11 +560,12 @@ ${sec(6,'Confirm',
 <p class="err" id="aferr" hidden>Please answer the highlighted questions.</p>
 <div class="nav2"><button type="button" class="btn g" id="aflater">I’ll finish later</button><button type="submit" class="btn p">Save my details</button></div>
 </form>`;
+  applyDraft(st.draft);
 }
 function thanks(saved){
   const msg='I just booked the TorahAnytime Shabbaton at The Armon Hotel, January 14–18, 2027! Join us: TorahAnytime.com/Shabbaton';
   const f=st.f,docn=PM[f.method||'card'][1];
-  $('#af').outerHTML=`<div class="ok">${saved?`<h3>All set, ${esc(f.first)}.</h3><p>We have your details. A copy is on its way to <b>${esc(f.email)}</b>, and our team will be in touch with arrival details and the full schedule.</p>`:`<h3>No problem.</h3><p>Open the ${docn} email we sent to <b>${esc(f.email)}</b>. It has your personal link to finish this form any time before the Shabbaton.</p>`}<div class="cta">${saved?'':'<button type="button" class="btn g" id="afback">Fill it out now</button>'}<a class="btn p" href="https://wa.me/?text=${encodeURIComponent(msg)}">Invite family on WhatsApp</a><button type="button" class="btn g" id="again">Start a new reservation</button></div></div>`;
+  $('#af').outerHTML=`<div class="ok">${saved?`<h3>All set, ${esc(f.first)}.</h3><p>We have your details. A copy is on its way to <b>${esc(f.email)}</b>, and our team will be in touch with arrival details and the full schedule.</p>`:`<h3>No problem. Your answers so far are saved.</h3><p>Open the ${docn} email we sent to <b>${esc(f.email)}</b>. Its link reopens this form where you left off, any time before the Shabbaton.</p>`}<div class="cta">${saved?'':'<button type="button" class="btn g" id="afback">Fill it out now</button>'}<a class="btn p" href="https://wa.me/?text=${encodeURIComponent(msg)}">Invite family on WhatsApp</a><button type="button" class="btn g" id="again">Start a new reservation</button></div></div>`;
   $('#s4').scrollIntoView({behavior:'smooth',block:'start'});
 }
 const IDS=['s1','sg','s2','s4'];
@@ -605,7 +621,7 @@ form.addEventListener('submit',e=>{
   }).catch(err=>{b.disabled=m.disabled=false;payUI();$('#mnext').textContent='Reserve';const x=$('#err2');x.textContent=err.message;x.hidden=false;x.scrollIntoView({behavior:'smooth',block:'center'})});
 });
 const s4=$('#s4');
-s4.addEventListener('input',e=>{const k=e.target.dataset.k;if(k)st.names[k]=e.target.value;e.target.removeAttribute('aria-invalid')});
+s4.addEventListener('input',e=>{const k=e.target.dataset.k;if(k)st.names[k]=e.target.value;e.target.removeAttribute('aria-invalid');keepDraft()});
 s4.addEventListener('change',e=>{
   const t=e.target,af=$('#af');if(!af)return;
   const fs=t.closest('[data-q]');if(fs)fs.classList.remove('bad');
@@ -616,6 +632,7 @@ s4.addEventListener('change',e=>{
     if(t==none&&t.checked)all.forEach(i=>{if(i!=none)i.checked=false});
     else if(t.checked)none.checked=false;
   }
+  keepDraft();
 });
 s4.addEventListener('submit',e=>{
   e.preventDefault();const af=$('#af');let first=null;
@@ -625,19 +642,19 @@ s4.addEventListener('submit',e=>{
   const ag=af.querySelector('.agr'),agBad=!af.agree2.checked;ag.classList.toggle('bad',agBad);if(agBad)flag(ag);
   $('#aferr').textContent='Please answer the highlighted questions.';$('#aferr').hidden=!first;
   if(first){first.scrollIntoView({behavior:'smooth',block:'center'});if(first.focus)first.focus({preventScroll:true});return}
-  if(!API){thanks(true);return}
+  if(!API){st.draft=null;thanks(true);return}
   const val=n=>(af.elements[n]&&af.elements[n].value||'').trim(),chk=n=>[...af.querySelectorAll(`[name=${n}]:checked`)].map(i=>i.value);
   const people=[...af.querySelectorAll('[data-k]')].map(i=>[/^g(\d+)-(a|c)(\d+)$/.exec(i.dataset.k),i]).filter(x=>x[0]).map(([k,i])=>({room:+k[1]+1,name:i.value.trim(),kind:k[2]=='a'?'adult':'child',age:k[2]=='c'?((af.querySelector(`[data-k="${k[0]}-age"]`)||{}).value||'').trim():''}));
   const btn=af.querySelector('[type=submit]');btn.disabled=true;btn.textContent='Saving…';
   api('form',{no:st.no,key:st.key,guests:people,answers:{acc:chk('acc'),accnote:val('accnote'),seatwith:val('seatwith'),highchair:val('highchair'),dinenote:val('dinenote'),allergy:val('allergy'),diet:chk('diet'),dietnote:val('dietnote'),minyan:val('minyan'),mobility:val('mobility'),notes:val('notes'),agree:af.agree2.checked}})
-    .then(()=>thanks(true)).catch(err=>{btn.disabled=false;btn.textContent='Save my details';const x=$('#aferr');x.textContent=err.message;x.hidden=false});
+.then(()=>{clearTimeout(draftT);st.draft=null;thanks(true)}).catch(err=>{btn.disabled=false;btn.textContent='Save my details';const x=$('#aferr');x.textContent=err.message;x.hidden=false});
 });
 document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){go(+g.dataset.go);return}
-  if(e.target.id=='aflater'){thanks(false);return}
+  if(e.target.id=='aflater'){keepDraft(true);thanks(false);return}
   if(e.target.id=='afback'){done();s4.scrollIntoView({behavior:'smooth',block:'start'});return}
   if(e.target.id=='paynow'){const t=e.target;t.disabled=true;api('pay',{no:st.no,key:st.key}).then(j=>{location.href=j.url}).catch(err=>{t.disabled=false;const x=$('#payerr');x.textContent=err.message;x.hidden=false});return}
-  if(e.target.id=='again'){st.items=[blank()];st.a=0;st.names={};st.f={};st.no='';st.key='';st.hold='';st.paid=null;form.reset();if(location.search)history.replaceState(null,'',location.pathname);go(1)}
+  if(e.target.id=='again'){st.items=[blank()];st.a=0;st.names={};st.f={};st.no='';st.key='';st.hold='';st.paid=null;st.draft=null;form.reset();if(location.search)history.replaceState(null,'',location.pathname);go(1)}
 });
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
   const cl=v=>Math.min(1,Math.max(0,v)).toFixed(3),conc=$('#concert');
@@ -661,7 +678,7 @@ if(API&&QS.get('r')&&QS.get('k')){
   $('#stepl').textContent='Opening your reservation…';$('#book').scrollIntoView();
   api(sess?'confirm':'lookup',{no,key,session:sess}).then(j=>{
     st.no=j.no;st.key=key;st.items=j.items.map(i=>({r:i.r,ad:i.ad,ch:i.ch,cot:i.cot||0}));st.a=0;
-    st.f={first:j.first,last:j.last||'',email:j.email,method:j.method};st.paid=!!j.paid;st.hold=j.holdUntil||'';
+    st.f={first:j.first,last:j.last||'',email:j.email,method:j.method};st.paid=!!j.paid;st.hold=j.holdUntil||'';st.draft=j.draft||null;
     go(4);if(j.formDone)thanks(true);
   }).catch(err=>{$('#stepl').textContent=err.message+' Call, text or WhatsApp 718-581-8607.'});
 }
