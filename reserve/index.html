@@ -439,7 +439,7 @@ const blank=()=>({r:null,ad:2,ch:0,cot:0});
 const st={items:[blank()],a:0,s:1,ix:{},names:{},f:{}};
 const fmt=n=>'$'+n.toLocaleString('en-US');
 const pl=(n,w)=>`${n} ${w}${n>1?'s':''}`;
-const parts=(r,ad,ch)=>{const L=[];const o=R[r];if(ad+ch<2)L.push([`${o.n}, single occupancy`,o.sgl]);else{L.push([`${o.n}, double occupancy`,o.dbl]);const xa=Math.max(0,ad-2),xc=ch-Math.max(0,2-ad);if(xa)L.push([`${xa} extra adult${xa>1?'s':''} × $750`,xa*750]);if(xc)L.push([`${xc} extra ${xc>1?'children':'child'} × $550`,xc*550])}return L};
+const parts=(r,ad,ch)=>{const L=[];const o=R[r];if(ad<2)L.push([`${o.n}, ${ch?'one adult':'single occupancy'}`,o.sgl]);else{L.push([`${o.n}, double occupancy`,o.dbl]);const xa=ad-2;if(xa)L.push([`${xa} extra adult${xa>1?'s':''} × $750`,xa*750])}if(ch)L.push([`${ch} ${ch>1?'children':'child'} × $550`,ch*550]);return L};
 const price=(r,ad,ch)=>parts(r,ad,ch).reduce((t,p)=>t+p[1],0);
 const COT=50;
 const pr=it=>it.r?price(it.r,it.ad,it.ch)+(it.cot||0)*COT:0;
