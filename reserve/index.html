@@ -441,10 +441,10 @@ let stripeJs=null,cardCk=null;
 const loadStripeJs=()=>stripeJs||(stripeJs=new Promise((ok,no)=>{if(window.Stripe)return ok();const sc=document.createElement('script');sc.src='https://js.stripe.com/v3/';sc.onload=()=>ok();sc.onerror=()=>{stripeJs=null;no(new Error('The card form could not load. Please check your connection and try again.'))};document.head.appendChild(sc)}));
 const lockForm=on=>{const fm=$('#s2');fm.classList.toggle('paying',on);st.paying=on;fm.querySelectorAll('input,select,button').forEach(e=>{if(!e.closest('#cardbox'))e.disabled=on});$('#cardbox').hidden=!on;sum()};
 const closeCard=()=>{if(cardCk){try{cardCk.destroy()}catch(e){}cardCk=null}$('#cardmount').innerHTML='';if(st.paying)lockForm(false)};
-const cardDone=session=>{closeCard();const b=$('#pay'),m=$('#mnext');b.disabled=m.disabled=true;b.textContent=m.textContent='Confirming…';
-  const end=paid=>{st.paid=paid;st.cardFor=null;b.disabled=m.disabled=false;go(4)};
-  const tryIt=n=>api('confirm',{no:st.no,key:st.key,session}).then(j=>{j.paid||n<=0?end(true):setTimeout(()=>tryIt(n-1),1500)}).catch(()=>{n>0?setTimeout(()=>tryIt(n-1),1500):end(true)});
-  tryIt(4)};
+/* Stripe calls this only after the card went through, so the guest sees the confirmation at once; the booking script is told in the background (it also checks Stripe itself every few minutes). */
+const cardDone=session=>{const no=st.no,key=st.key;closeCard();st.paid=true;st.cardFor=null;go(4);
+  const tell=n=>api('confirm',{no,key,session}).then(j=>{if(!j.paid&&n>0)setTimeout(()=>tell(n-1),2500)}).catch(()=>{if(n>0)setTimeout(()=>tell(n-1),2500)});
+  tell(8)};
 const showCard=j=>loadStripeJs().then(()=>{const sp=Stripe(j.pk),make=sp.createEmbeddedCheckoutPage||sp.initEmbeddedCheckout;
   return make.call(sp,{fetchClientSecret:()=>Promise.resolve(j.clientSecret),onComplete:()=>cardDone(j.session)})}).then(ck=>{cardCk=ck;lockForm(true);ck.mount('#cardmount');$('#cardbox').scrollIntoView({behavior:'smooth',block:'start'})});
 /* Guest form answers so far: kept so the form reopens where the guest left off */
