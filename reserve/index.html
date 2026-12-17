@@ -190,6 +190,7 @@ fieldset{border:0;padding:0;margin:22px 0 0}legend{font-weight:800;margin-bottom
         </fieldset>
         <p id="paymsg"></p>
         <p class="err" id="err2" hidden>Please fill in your name, mobile phone and a valid email.</p>
+        <div id="cardbox" hidden><div class="cardhd"><h4>Pay by card</h4><button type="button" class="lnk" id="cardback">Change details</button></div><div id="cardmount"></div></div>
         <div class="nav2"><button type="button" class="btn g" data-go="2">Back</button><button type="submit" class="btn p" id="pay">Pay &amp; reserve</button></div>
         <p class="fine">Test mode: reservations are saved and emails are sent, but no real card is charged.</p>
       </div>
@@ -203,6 +204,7 @@ fieldset{border:0;padding:0;margin:22px 0 0}legend{font-weight:800;margin-bottom
 .pay{margin-top:18px;border:1.5px solid var(--line);border-radius:18px;padding:20px;background:var(--card)}
 .pt{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}.pt b{font-size:18px}.pt span{color:var(--sub);font-size:14px}
 .pay p{margin:0 0 14px}
+#s2.paying .pmf,#s2.paying #paymsg,#s2.paying .nav2,#s2.paying .fine{display:none}#cardbox{margin-top:4px}.cardhd{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}.cardhd h4{margin:0;font-size:18px}#cardmount{border-radius:14px;overflow:hidden;background:#fff;min-height:120px}
 .pmf{margin:0 0 14px}.pmf legend{font-size:18px;margin-bottom:12px}
 .pm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .stage .pm label{position:relative;display:block;padding:12px 14px 12px 42px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--line);cursor:pointer;font-weight:400;background:var(--card)}
@@ -434,6 +436,17 @@ const GAL=[['atrium','The atrium'],['lobby','Lobby'],['lounge','Lounge'],['banqu
 const API='https://script.google.com/macros/s/AKfycbx4ooDYYpX12OaLXfj2kQO-PtasD5aH14W2LBiMoUB9u2ntpZn_6cmB0JI9ktLXBdzs6Q/exec';
 const QS=new URLSearchParams(location.search);
 const api=(action,data)=>fetch(API,{method:'POST',body:JSON.stringify({action,...data})}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Something went wrong. Please try again.');return j});
+/* Card payment inside the page: Stripe's own form is placed in the payment step, so the guest never leaves */
+let stripeJs=null,cardCk=null;
+const loadStripeJs=()=>stripeJs||(stripeJs=new Promise((ok,no)=>{if(window.Stripe)return ok();const sc=document.createElement('script');sc.src='https://js.stripe.com/v3/';sc.onload=()=>ok();sc.onerror=()=>{stripeJs=null;no(new Error('The card form could not load. Please check your connection and try again.'))};document.head.appendChild(sc)}));
+const lockForm=on=>{const fm=$('#s2');fm.classList.toggle('paying',on);st.paying=on;fm.querySelectorAll('input,select,button').forEach(e=>{if(!e.closest('#cardbox'))e.disabled=on});$('#cardbox').hidden=!on;sum()};
+const closeCard=()=>{if(cardCk){try{cardCk.destroy()}catch(e){}cardCk=null}$('#cardmount').innerHTML='';if(st.paying)lockForm(false)};
+const cardDone=session=>{closeCard();const b=$('#pay'),m=$('#mnext');b.disabled=m.disabled=true;b.textContent=m.textContent='Confirming…';
+  const end=paid=>{st.paid=paid;st.cardFor=null;b.disabled=m.disabled=false;go(4)};
+  const tryIt=n=>api('confirm',{no:st.no,key:st.key,session}).then(j=>{j.paid||n<=0?end(true):setTimeout(()=>tryIt(n-1),1500)}).catch(()=>{n>0?setTimeout(()=>tryIt(n-1),1500):end(true)});
+  tryIt(4)};
+const showCard=j=>loadStripeJs().then(()=>{const sp=Stripe(j.pk),make=sp.createEmbeddedCheckoutPage||sp.initEmbeddedCheckout;
+  return make.call(sp,{fetchClientSecret:()=>Promise.resolve(j.clientSecret),onComplete:()=>cardDone(j.session)})}).then(ck=>{cardCk=ck;lockForm(true);ck.mount('#cardmount');$('#cardbox').scrollIntoView({behavior:'smooth',block:'start'})});
 /* Guest form answers so far: kept so the form reopens where the guest left off */
 const draftOf=af=>{const d={k:{},v:{},c:{}};
   af.querySelectorAll('[data-k]').forEach(i=>{if(i.value)d.k[i.dataset.k]=i.value});
@@ -499,7 +512,7 @@ function sum(){
   {const c=st.items.filter(i=>i.r),it=c[0];$('#mlab').innerHTML=c.length>1?nw([[`${c.length} rooms`],[pl(guests(),'guest'),' ·']]):it?nw([[R[it.r].n],...segs(it)]):'';$('#mtotal').textContent=fmt(t)}
   $('#mnext').textContent='Continue';payUI();
   {const ps=$('#pstat'),m=(st.f||{}).method||'card';ps.hidden=s!=4;ps.className='pstat '+(isPaid()?'paid':'due');ps.textContent=isPaid()?'Paid in full':m=='card'?'Payment not completed':`Balance due · awaiting your ${PM[m][0]}`}
-  $('#mbar').hidden=s>3||!any||(s==1&&!st.items[st.a].r);
+  $('#mbar').hidden=s>3||!any||(s==1&&!st.items[st.a].r)||!!st.paying;
   $('#add').hidden=s>2||!ok;
 }
 const HOLD={check:7,daf:3};
@@ -523,15 +536,16 @@ function okHead(){
   if(st.pending)return `<div class="okh"><div class="ck wait">…</div><div><h3>${st.pending=='pay'?'Confirming your payment…':'Your guest details'}</h3><p class="rn">Reservation <b>${esc(st.no)}</b></p></div></div>`;
   return paid?`<div class="okh"><div class="ck">✓</div><div><h3>You’re confirmed, ${first}!</h3><p class="rn">Reservation <b>${st.no}</b></p></div></div>
 <p class="okp">We’ve saved ${n>1?pl(n,'room'):'your room'} for ${pl(guests(),'guest')} at The Armon Hotel, Thursday, January 14 through Monday, January 18, 2027. Your payment receipt is on its way to <b>${esc(f.email)}</b>.</p>`
-  :m=='card'?`<div class="okh"><div class="ck wait">!</div><div><h3>Almost there, ${first}.</h3><p class="rn">Reservation <b>${st.no}</b> · payment not completed</p></div></div>
-<p class="okp">Your card payment was not completed, so your room is not reserved yet.</p>
-<p class="okp"><button type="button" class="btn p" id="paynow">Pay ${amt} now</button></p><p class="err" id="payerr" hidden></p>`
+  :m=='card'?`<div class="okh"><div class="ck wait">!</div><div><h3>Payment not completed</h3><p class="rn">Reservation <b>${st.no}</b></p></div></div>
+<p class="okp">Your card was not charged and no room is reserved.</p>
+<p class="okp"><button type="button" class="btn p" id="again">Start a new reservation</button></p>`
   :`<div class="okh"><div class="ck wait"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></div><div><h3>Almost there, ${first}.</h3><p class="rn">Reservation <b>${st.no}</b> · awaiting your ${PM[m][0]}</p></div></div>
 <p class="okp">We’re holding ${n>1?pl(n,'room'):'your room'} for ${pl(guests(),'guest')} at The Armon Hotel, Thursday, January 14 through Monday, January 18, 2027.</p>
 <p class="okp">${m=='check'?`Your room is held for ${HOLD.check} days, until <b>${holdBy('check')}</b>. Your reservation is final once we receive your check for <b>${amt}</b>.`:`Your room is held for ${HOLD.daf} days, until <b>${holdBy('daf')}</b>. Once you initiate your DAF transfer for <b>${amt}</b>, reply to the email we just sent you and tell us which DAF you used. That’s all we need, and we’ll confirm your reservation.`}</p>
 <p class="okp">We emailed an invoice to <b>${esc(f.email)}</b> showing your balance${m=='check'?' and where to send your check':''}. When your payment arrives, we’ll email your paid-in-full invoice.</p>`;
 }
 function done(){
+  if(!st.pending&&!isPaid()&&((st.f||{}).method||'card')=='card'){$('#s4').innerHTML=`<div id="okhead">${okHead()}</div>`;return}
   const f=st.f,n=st.items.length,first=esc(f.first),m=f.method||'card',paid=isPaid(),amt=fmt(total()),docn=PM[m][1];
   st.no=st.no||'TAS27-'+(1000+Math.floor(Math.random()*9000));
   const full=esc(`${f.first} ${f.last}`.trim());
@@ -578,7 +592,7 @@ const IDS=['s1','sg','s2','s4'];
 function go(s,quiet){
   st.s=s;
   IDS.forEach((id,i)=>$('#'+id).hidden=i+1!=s);
-  $('#stepl').textContent=s<4?`Step ${s} of 3`:isPaid()?'Reservation confirmed':'Reservation received · awaiting payment';
+  $('#stepl').textContent=s<4?`Step ${s} of 3`:isPaid()?'Reservation confirmed':((st.f||{}).method||'card')=='card'?'Payment not completed':'Reservation received · awaiting payment';
   $('#stepbar').style.width=Math.min(100,s*33.4)+'%';
   title();
   if(s<=2)draw(); if(s==4)done();
@@ -620,8 +634,10 @@ form.addEventListener('submit',e=>{
   const b=$('#pay'),m=$('#mnext');if(b.disabled)return;
   b.disabled=m.disabled=true;b.textContent=m.textContent='Processing…';
   if(!API){setTimeout(()=>{b.disabled=m.disabled=false;go(4)},1100);return}
-  api('reserve',{...st.f,items:st.items.map(i=>({r:i.r,ad:i.ad,ch:i.ch,cot:i.cot||0}))}).then(j=>{
-    st.no=j.no;st.key=j.key;
+  const snap=JSON.stringify([st.items.map(i=>[i.r,i.ad,i.ch,i.cot||0]),st.f]);
+  (st.cardFor==snap&&st.no&&st.key?api('pay',{no:st.no,key:st.key}):api('reserve',{...st.f,items:st.items.map(i=>({r:i.r,ad:i.ad,ch:i.ch,cot:i.cot||0}))})).then(j=>{
+    if(j.no){st.no=j.no;st.key=j.key}
+    if(j.clientSecret){st.cardFor=snap;b.disabled=m.disabled=false;payUI();return showCard(j)}
     if(j.url){location.href=j.url;return}
     st.hold=j.holdUntil||'';st.paid=false;b.disabled=m.disabled=false;go(4);
   }).catch(err=>{b.disabled=m.disabled=false;payUI();$('#mnext').textContent='Reserve';const x=$('#err2');x.textContent=err.message;x.hidden=false;x.scrollIntoView({behavior:'smooth',block:'center'})});
@@ -659,8 +675,8 @@ document.addEventListener('click',e=>{
   const g=e.target.closest('[data-go]');if(g){go(+g.dataset.go);return}
   if(e.target.id=='aflater'){keepDraft(true);thanks(false);return}
   if(e.target.id=='afback'){done();s4.scrollIntoView({behavior:'smooth',block:'start'});return}
-  if(e.target.id=='paynow'){const t=e.target;t.disabled=true;api('pay',{no:st.no,key:st.key}).then(j=>{location.href=j.url}).catch(err=>{t.disabled=false;const x=$('#payerr');x.textContent=err.message;x.hidden=false});return}
-  if(e.target.id=='again'){st.items=[blank()];st.a=0;st.names={};st.f={};st.no='';st.key='';st.hold='';st.paid=null;st.draft=null;st.pending=null;form.reset();if(location.search)history.replaceState(null,'',location.pathname);go(1)}
+  if(e.target.id=='cardback'){closeCard();return}
+  if(e.target.id=='again'){closeCard();st.cardFor=null;st.items=[blank()];st.a=0;st.names={};st.f={};st.no='';st.key='';st.hold='';st.paid=null;st.draft=null;st.pending=null;form.reset();if(location.search)history.replaceState(null,'',location.pathname);go(1)}
 });
 if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
   const cl=v=>Math.min(1,Math.max(0,v)).toFixed(3),conc=$('#concert');
@@ -688,11 +704,11 @@ if(API&&QS.get('r')&&QS.get('k')){
   if(instant){st.no=no;st.key=key;st.items=pre;st.a=0;st.f={first:'',last:'',email:'',method:m0};st.pending=sess?'pay':'form';go(4,true);$('#stepl').textContent='Reservation '+no;$('#pstat').hidden=true;$('#book').scrollIntoView()}
   else{$('#stepl').textContent='One moment, opening your guest details form…';$('#book').scrollIntoView()}
   api(sess?'confirm':'lookup',{no,key,session:sess}).then(j=>{
-    const items=j.items.map(i=>({r:i.r,ad:i.ad,ch:i.ch,cot:i.cot||0})),redraw=!instant||!same(items,st.items);
+    const items=j.items.map(i=>({r:i.r,ad:i.ad,ch:i.ch,cot:i.cot||0})),redraw=!instant||!same(items,st.items)||(j.method=='card'&&!j.paid);
     st.no=j.no;st.key=key;st.items=items;st.a=0;st.pending=null;
     st.f={first:j.first,last:j.last||'',email:j.email,method:j.method};st.paid=!!j.paid;st.hold=j.holdUntil||'';
     if(redraw){st.draft=j.draft||null;go(4,instant)}
-    else{$('#okhead').innerHTML=okHead();$('#stepl').textContent=isPaid()?'Reservation confirmed':'Reservation received · awaiting payment';sum();
+    else{$('#okhead').innerHTML=okHead();$('#stepl').textContent=isPaid()?'Reservation confirmed':((st.f||{}).method||'card')=='card'?'Payment not completed':'Reservation received · awaiting payment';sum();
       const a0=$('#af [data-k="g0-a0"]'),full=`${j.first} ${j.last||''}`.trim();if(a0&&!a0.value&&!(j.draft&&j.draft.k&&j.draft.k['g0-a0'])){a0.value=full;st.names['g0-a0']=full}
       if(j.draft)applyDraft(j.draft,true);
       const now=draftOf($('#af'));if(JSON.stringify(now)!=JSON.stringify(j.draft||{k:{},v:{},c:{}}))keepDraft(true);else st.draft=now}
